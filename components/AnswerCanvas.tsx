@@ -2,7 +2,7 @@ import { Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import page1 from "@/assets/answer-page-1.jpg";
 import page2 from "@/assets/answer-page-2.jpg";
-import { UNMATCHED_REGIONS, type Question } from "@/lib/mock-data";
+import { type Question } from "@/lib/mock-data";
 import type { UploadedFile } from "./UploadCard";
 import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
@@ -120,22 +120,7 @@ export function AnswerCanvas({ activeId, questions, answerFile }: Props) {
             </div>
           );
         })}
-        {UNMATCHED_REGIONS.filter((r) => r.page === pageNo).map((r, i) => (
-          <div
-            key={`unmatched-${i}`}
-            className="pointer-events-none absolute rounded-md border-2 border-dashed border-destructive/60 bg-destructive/5"
-            style={{
-              left: `${r.x}%`,
-              top: `${r.y}%`,
-              width: `${r.w}%`,
-              height: `${r.h}%`,
-            }}
-          >
-            <span className="absolute -top-0.5 left-0 -translate-y-full rounded-t-md bg-destructive px-1.5 py-0.5 text-[0.65rem] font-semibold text-background">
-              Unmatched answer
-            </span>
-          </div>
-        ))}
+
         <span className="absolute bottom-2 right-3 rounded-full bg-foreground/70 px-2 py-0.5 text-[0.65rem] text-background">
           Page {pageNo}
         </span>

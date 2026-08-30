@@ -2,8 +2,7 @@
 
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import page1 from "@/assets/answer-page-1.jpg";
-import page2 from "@/assets/answer-page-2.jpg";
+
 import { type Question } from "@/lib/mock-data";
 import type { UploadedFile } from "./UploadCard";
 import { Document, Page, pdfjs } from 'react-pdf';
@@ -41,7 +40,7 @@ export function AnswerCanvas({ activeId, questions, answerFile }: Props) {
     return null;
   }, [answerFile]);
 
-  const fallbackPages = [page1.src, page2.src];
+  const fallbackPages: string[] = [];
   const totalPages = fileInfo ? (fileInfo.isPdf ? numPages : 1) : fallbackPages.length;
 
   useEffect(() => {
@@ -165,7 +164,11 @@ export function AnswerCanvas({ activeId, questions, answerFile }: Props) {
           className="mx-auto"
           style={{ width: `${zoom}%`, maxWidth: `${(zoom / 100) * 46}rem` }}
         >
-          {fileInfo?.isPdf ? (
+          {!fileInfo ? (
+            <div className="flex h-[30rem] items-center justify-center rounded-xl border-2 border-dashed border-border bg-card text-muted-foreground">
+              <p className="text-sm">Upload an answer sheet to view it here.</p>
+            </div>
+          ) : fileInfo?.isPdf ? (
             <Document
               file={fileInfo.src}
               onLoadSuccess={({ numPages }) => setNumPages(numPages)}

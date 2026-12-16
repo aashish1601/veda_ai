@@ -1,120 +1,101 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
+import { gradeAssessmentWithRag } from "@/lib/rag/grader";
+import type { PageTextLine } from "@/lib/rag/types";
 
-export const maxDuration = 60; // Max allowed by Vercel Hobby plan
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+async function fileToImageDataUrl(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error(
+      `Unsupported direct file type "${file.type}". Please submit rendered page images or upload from the web UI.`,
+    );
+  }
+  const bytes = Buffer.from(await file.arrayBuffer()).toString("base64");
+  return `data:${file.type};base64,${bytes}`;
+}
 
 export async function POST(req: NextRequest) {
   try {
-    if (!process.env.GEMINI_API_KEY) {
-      return NextResponse.json(
-        { error: "GEMINI_API_KEY environment variable is not set" },
-        { status: 500 }
-      );
-    }
+    const contentType = req.headers.get("content-type") || "";
+    let questionImages: string[] = [];
+    let answerImages: string[] = [];
+    let answerLines: PageTextLine[] = [];
+    let textbookIds: string[] = [];
 
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+    if (contentType.includes("application/json")) {
+      const body = (await req.json()) as {
+        questionImages?: unknown;
+        answerImages?: unknown;
+        answerLines?: unknown;
+        textbookIds?: unknown;
+      };
 
-    const formData = await req.formData();
-    const questionPaper = formData.get("questionPaper") as File;
-    const answerSheet = formData.get("answerSheet") as File;
+      questionImages = Array.isArray(body.questionImages)
+        ? body.questionImages.filter((x): x is string => typeof x === "string")
+        : [];
+      answerImages = Array.isArray(body.answerImages)
+        ? body.answerImages.filter((x): x is string => typeof x === "string")
+        : [];
+      answerLines = Array.isArray(body.answerLines)
+        ? (body.answerLines as PageTextLine[])
+        : [];
+      textbookIds = Array.isArray(body.textbookIds)
+        ? body.textbookIds.filter((x): x is string => typeof x === "string")
+        : [];
+    } else {
+      const formData = await req.formData();
+      const qImagesRaw = formData.get("questionImages")?.toString();
+      const aImagesRaw = formData.get("answerImages")?.toString();
+      const idsRaw = formData.get("textbookIds")?.toString();
 
-    if (!questionPaper || !answerSheet) {
-      return NextResponse.json(
-        { error: "Both questionPaper and answerSheet are required" },
-        { status: 400 }
-      );
-    }
-
-    // Convert files to base64 for Gemini API
-    const questionMimeType = questionPaper.type;
-    const questionBytes = Buffer.from(await questionPaper.arrayBuffer()).toString("base64");
-
-    const answerMimeType = answerSheet.type;
-    const answerBytes = Buffer.from(await answerSheet.arrayBuffer()).toString("base64");
-
-    const prompt = `You are an expert AI teaching assistant. I am providing you with two documents:
-1. A Question Paper
-2. A student's handwritten Answer Sheet
-
-Your task is to:
-1. Extract all questions from the question paper in their printed order.
-2. For each question, locate the student's answer on the handwritten answer sheet.
-3. Grade the answer out of the total marks (deduce total marks from the question paper if present, otherwise assume 5).
-4. Provide a brief AI feedback on the answer.
-5. Provide the bounding box region for the answer on the answer sheet. The bounding box must be specified as a percentage of the page width and height (x, y, w, h). For example, x: 10, y: 20, w: 80, h: 15. If an answer spans multiple pages or regions, you can provide multiple regions. If a question is not answered, leave the regions array empty.
-
-Important rules:
-- Treat labelled sub-parts as separate questions (e.g. 11 (a) and 11 (b) should be two separate entries).
-- CRITICAL: You MUST use your spatial reasoning to locate the exact handwritten answer. EVERY single question with status="answered" MUST have at least one bounding box region. Do not skip or group regions lazily.
-- Preserve original question numbering.
-- Handle questions answered out of order.
-- Determine if the status is "answered" or "unanswered".
-- You MUST output exactly matching the JSON schema.`;
-
-    const model = genAI.getGenerativeModel({
-      model: "gemini-3.6-flash",
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: SchemaType.OBJECT,
-          properties: {
-            questions: {
-              type: SchemaType.ARRAY,
-              items: {
-                type: SchemaType.OBJECT,
-                properties: {
-                  id: { type: SchemaType.STRING },
-                  number: { type: SchemaType.STRING },
-                  text: { type: SchemaType.STRING },
-                  score: { type: SchemaType.INTEGER },
-                  total: { type: SchemaType.INTEGER },
-                  status: { type: SchemaType.STRING },
-                  feedback: { type: SchemaType.STRING },
-                  regions: {
-                    type: SchemaType.ARRAY,
-                    items: {
-                      type: SchemaType.OBJECT,
-                      properties: {
-                        page: { type: SchemaType.INTEGER },
-                        x: { type: SchemaType.NUMBER },
-                        y: { type: SchemaType.NUMBER },
-                        w: { type: SchemaType.NUMBER },
-                        h: { type: SchemaType.NUMBER },
-                      },
-                      required: ["page", "x", "y", "w", "h"],
-                    },
-                  },
-                },
-                required: ["id", "number", "text", "score", "total", "status", "feedback", "regions"],
-              },
-            },
-          },
-          required: ["questions"],
-        },
+      if (qImagesRaw) {
+        questionImages = JSON.parse(qImagesRaw) as string[];
+      } else {
+        const qFile = formData.get("questionPaper");
+        if (qFile instanceof File) {
+          questionImages = [await fileToImageDataUrl(qFile)];
+        }
       }
+
+      if (aImagesRaw) {
+        answerImages = JSON.parse(aImagesRaw) as string[];
+      } else {
+        const aFile = formData.get("answerSheet");
+        if (aFile instanceof File) {
+          answerImages = [await fileToImageDataUrl(aFile)];
+        }
+      }
+
+      if (idsRaw) {
+        const parsed = JSON.parse(idsRaw);
+        if (Array.isArray(parsed)) {
+          textbookIds = parsed.filter((x): x is string => typeof x === "string");
+        }
+      }
+    }
+
+    if (questionImages.length === 0 || answerImages.length === 0) {
+      return NextResponse.json(
+        { error: "Both Question Paper and Answer Sheet pages are required." },
+        { status: 400 },
+      );
+    }
+
+    const result = await gradeAssessmentWithRag({
+      questionImages,
+      answerImages,
+      answerLines,
+      textbookIds,
     });
 
-    const response = await model.generateContent([
-        { text: prompt },
-        { text: "Document 1: Question Paper" },
-        { inlineData: { mimeType: questionMimeType, data: questionBytes } },
-        { text: "Document 2: Answer Sheet" },
-        { inlineData: { mimeType: answerMimeType, data: answerBytes } },
-    ]);
-
-    const outputText = response.response.text();
-    if (!outputText) {
-      throw new Error("Empty response from Gemini API");
-    }
-
-    const data = JSON.parse(outputText);
-
-    return NextResponse.json(data);
-  } catch (error: any) {
+    return NextResponse.json(result);
+  } catch (error) {
     console.error("Extraction error:", error);
-    return NextResponse.json(
-      { error: error.message || "An error occurred during processing" },
-      { status: 500 }
-    );
+    const message =
+      error instanceof Error
+        ? error.message
+        : "An error occurred during processing";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

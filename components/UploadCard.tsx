@@ -26,18 +26,19 @@ export function UploadCard({ label, file, onSelect, onClear }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   if (file) {
+    const isImage = file.file.type.startsWith("image/");
     return (
       <div className="relative flex min-h-[7.5rem] flex-1 items-center justify-center rounded-2xl border border-border bg-card p-5 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
         <div className="flex w-full max-w-[16rem] items-center gap-3 rounded-xl bg-muted/70 px-3 py-2.5">
           <span className="flex h-9 w-8 shrink-0 items-center justify-center rounded-md bg-destructive/10 text-[0.55rem] font-bold tracking-tight text-destructive">
-            PDF
+            {isImage ? "IMG" : "PDF"}
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold text-foreground">
               {file.name}
             </span>
             <span className="block text-xs text-muted-foreground">
-              {file.size} • {file.pages} Pages
+              {file.size} • {isImage ? "Image" : `${file.pages} Pages`}
             </span>
           </span>
         </div>

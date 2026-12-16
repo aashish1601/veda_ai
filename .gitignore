@@ -32,3 +32,7 @@ yarn-error.log*
 
 # vercel
 .vercel
+
+# FAISS textbook vector indexes
+/faiss_index/
+/.faiss-indexes/

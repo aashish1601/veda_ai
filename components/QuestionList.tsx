@@ -1,5 +1,11 @@
-import { ChevronDown, Sparkles } from "lucide-react";
-import type { Question } from "@/lib/mock-data";
+import { BookOpen, ChevronDown, Sparkles } from "lucide-react";
+import { getQuestionGradeTone, type GradeTone, type Question } from "@/lib/mock-data";
+
+const SCORE_BADGE_STYLES: Record<GradeTone, string> = {
+  correct: "bg-success/15 text-success",
+  partial: "bg-yellow-500/20 text-yellow-700",
+  wrong: "bg-red-500/10 text-red-600",
+};
 
 type Props = {
   questions: Question[];
@@ -51,10 +57,7 @@ export function QuestionList({ questions, activeId, onSelect, scored }: Props) {
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
                     <span
-                      className={`rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold ${unanswered
-                        ? "bg-destructive/10 text-destructive"
-                        : "bg-muted text-muted-foreground"
-                        }`}
+                      className={`rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold ${SCORE_BADGE_STYLES[getQuestionGradeTone(q)]}`}
                     >
                       {q.score ?? 0}/{q.total}
                     </span>
@@ -74,6 +77,34 @@ export function QuestionList({ questions, activeId, onSelect, scored }: Props) {
                     <p className="mt-1 text-[0.75rem] leading-relaxed text-foreground/80">
                       {q.feedback}
                     </p>
+                    {q.citations && q.citations.length > 0 && (
+                      <div className="mt-2.5 border-t border-border/60 pt-2">
+                        <span className="flex items-center gap-1.5 text-[0.68rem] font-semibold text-orange-600">
+                          <BookOpen className="h-3 w-3" />
+                          Textbook References
+                        </span>
+                        <div className="mt-1.5 space-y-1.5">
+                          {q.citations.map((c, idx) => (
+                            <div
+                              key={`${c.bookId}-${c.page}-${idx}`}
+                              className="rounded-md border border-border/60 bg-card/80 px-2 py-1.5 text-[0.7rem]"
+                            >
+                              <div className="flex items-center justify-between gap-2 font-semibold text-foreground">
+                                <span className="truncate">{c.bookTitle}</span>
+                                <span className="shrink-0 rounded bg-orange-500/10 px-1.5 py-0.5 text-[0.65rem] text-orange-600">
+                                  p. {c.page}
+                                </span>
+                              </div>
+                              {c.excerpt && (
+                                <p className="mt-1 line-clamp-2 text-[0.68rem] text-muted-foreground">
+                                  &ldquo;{c.excerpt}&rdquo;
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     {unanswered && (
                       <p className="mt-1.5 text-[0.7rem] font-medium text-destructive">
                         Not answered — no matching region on the <span className="text-orange-500">answer sheet</span>.

@@ -6,6 +6,13 @@ export type Region = {
   h: number;
 };
 
+export type TextbookCitation = {
+  bookId: string;
+  bookTitle: string;
+  page: number;
+  excerpt: string;
+};
+
 export type Question = {
   id: string;
   number: string;
@@ -15,7 +22,20 @@ export type Question = {
   status: "answered" | "unanswered";
   feedback: string;
   regions: Region[];
+  citations?: TextbookCitation[];
 };
+
+export type GradeTone = "correct" | "partial" | "wrong";
+
+export function getQuestionGradeTone(
+  q: Pick<Question, "score" | "total" | "status">,
+): GradeTone {
+  const score = q.score ?? 0;
+  const total = q.total ?? 0;
+  if (q.status === "unanswered" || score <= 0) return "wrong";
+  if (total > 0 && score < total) return "partial";
+  return "correct";
+}
 
 export const QUESTIONS: Question[] = [
   {

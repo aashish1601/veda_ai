@@ -3,13 +3,45 @@
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { type Question } from "@/lib/mock-data";
+import { getQuestionGradeTone, type GradeTone, type Question } from "@/lib/mock-data";
 import type { UploadedFile } from "./UploadCard";
 import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+
+const REGION_TONE_STYLES: Record<
+  GradeTone,
+  {
+    boxActive: string;
+    boxInactive: string;
+    badgeActive: string;
+    badgeInactive: string;
+  }
+> = {
+  correct: {
+    boxActive:
+      "z-20 border-success bg-success/15 shadow-[0_0_0_3px_color-mix(in_oklab,var(--success)_25%,transparent)]",
+    boxInactive: "z-10 border-success/45 bg-success/5",
+    badgeActive: "bg-success text-background",
+    badgeInactive: "bg-success/70 text-background",
+  },
+  partial: {
+    boxActive:
+      "z-20 border-yellow-500 bg-yellow-400/25 shadow-[0_0_0_3px_rgba(234,179,8,0.28)]",
+    boxInactive: "z-10 border-yellow-500/60 bg-yellow-400/10",
+    badgeActive: "bg-yellow-500 text-neutral-950",
+    badgeInactive: "bg-yellow-500/80 text-neutral-950",
+  },
+  wrong: {
+    boxActive:
+      "z-20 border-red-500 bg-red-500/20 shadow-[0_0_0_3px_rgba(239,68,68,0.25)]",
+    boxInactive: "z-10 border-red-500/55 bg-red-500/10",
+    badgeActive: "bg-red-500 text-white",
+    badgeInactive: "bg-red-500/75 text-white",
+  },
+};
 
 type Props = {
   activeId: string | null;
@@ -86,7 +118,7 @@ export function AnswerCanvas({ activeId, questions, answerFile }: Props) {
             pageNumber={pageNo}
             renderTextLayer={false}
             renderAnnotationLayer={false}
-            className="block w-full [&>canvas]:!w-full [&>canvas]:!h-auto"
+            className="block w-full [&>canvas]:!block [&>canvas]:!w-full [&>canvas]:!h-auto"
           />
         ) : (
           <img
@@ -98,13 +130,13 @@ export function AnswerCanvas({ activeId, questions, answerFile }: Props) {
         )}
         {regions.map(({ r, q }, i) => {
           const isActive = q.id === activeId;
+          const tone = REGION_TONE_STYLES[getQuestionGradeTone(q)];
           return (
             <div
               key={`${q.id}-${i}`}
-              className={`pointer-events-none absolute rounded-md border-2 transition-all ${isActive
-                  ? "border-success bg-success/20 shadow-[0_0_0_3px_color-mix(in_oklab,var(--success)_25%,transparent)]"
-                  : "border-success/35 bg-success/5"
-                }`}
+              className={`pointer-events-none absolute rounded-md border-2 transition-all ${
+                isActive ? tone.boxActive : tone.boxInactive
+              }`}
               style={{
                 left: `${r.x}%`,
                 top: `${r.y}%`,
@@ -113,8 +145,9 @@ export function AnswerCanvas({ activeId, questions, answerFile }: Props) {
               }}
             >
               <span
-                className={`absolute -top-0.5 left-0 -translate-y-full rounded-t-md px-1.5 py-0.5 text-[0.65rem] font-semibold text-background ${isActive ? "bg-success" : "bg-success/50"
-                  }`}
+                className={`absolute -top-4 left-0 rounded-t px-1.5 py-0 text-[0.6rem] font-semibold leading-4 ${
+                  isActive ? tone.badgeActive : tone.badgeInactive
+                }`}
               >
                 Q{q.number}
               </span>
@@ -131,8 +164,24 @@ export function AnswerCanvas({ activeId, questions, answerFile }: Props) {
 
   return (
     <div className="flex h-full min-h-0 flex-col rounded-2xl bg-card shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
-      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
-        <h2 className="text-sm font-semibold text-orange-500">Answer Sheet</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+        <div className="flex items-center gap-3">
+          <h2 className="text-sm font-semibold text-orange-500">Answer Sheet</h2>
+          <div className="hidden items-center gap-2.5 text-[0.7rem] text-muted-foreground sm:flex">
+            <span className="flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-success" />
+              Correct
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-yellow-500" />
+              Partial
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-red-500" />
+              Wrong
+            </span>
+          </div>
+        </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1 rounded-full border border-border px-1 py-0.5">
             <button

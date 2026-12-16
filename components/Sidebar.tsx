@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
     Clock,
     FileText,
@@ -11,14 +12,15 @@ import {
     CheckSquare,
     ChevronLeft,
     ChevronRight,
+    BookOpen,
 } from "lucide-react";
 
 const NAV_ITEMS = [
-    { label: "Home", icon: LayoutGrid },
-    { label: "My Classroom", icon: MonitorPlay },
-    { label: "Assignments", icon: FileText },
-    { label: "Exams", icon: CheckSquare, active: true },
-    { label: "My Library", icon: Clock },
+    { label: "Home", icon: LayoutGrid, href: "/" },
+    { label: "My Classroom", icon: MonitorPlay, href: "#" },
+    { label: "Assignments", icon: FileText, href: "#" },
+    { label: "Exams", icon: CheckSquare, href: "/" },
+    { label: "My Library", icon: BookOpen, href: "/library" },
 ];
 
 type SidebarProps = {
@@ -27,6 +29,8 @@ type SidebarProps = {
 };
 
 export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
+    const pathname = usePathname();
+
     return (
         <aside className={`hidden shrink-0 flex-col border-r border-border bg-card transition-all duration-300 lg:flex ${isCollapsed ? "w-[68px] px-2 py-4" : "w-[220px] px-3 py-4"}`}>
             <div className={`mb-6 flex items-center justify-between px-1 ${isCollapsed ? "justify-center" : ""}`}>
@@ -54,21 +58,40 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
             </button>
 
             <nav className="flex flex-1 flex-col gap-1">
-                {NAV_ITEMS.map(({ label, icon: Icon, active }) => (
-                    <a
-                        key={label}
-                        href="#"
-                        title={isCollapsed ? label : undefined}
-                        className={`flex items-center rounded-lg transition-colors ${
-                            active
-                                ? "bg-muted font-medium text-foreground"
-                                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                        } ${isCollapsed ? "justify-center h-10 w-10 mx-auto" : "gap-2.5 px-3 py-2 text-sm"}`}
-                    >
-                        <Icon className="h-4 w-4" />
-                        {!isCollapsed && <span>{label}</span>}
-                    </a>
-                ))}
+                {NAV_ITEMS.map(({ label, icon: Icon, href }) => {
+                    const active =
+                        href !== "#" &&
+                        (label === "Exams" ? pathname === "/" : pathname === href);
+
+                    if (href === "#") {
+                        return (
+                            <span
+                                key={label}
+                                title={isCollapsed ? label : undefined}
+                                className={`flex cursor-default items-center rounded-lg text-muted-foreground/70 ${isCollapsed ? "justify-center h-10 w-10 mx-auto" : "gap-2.5 px-3 py-2 text-sm"}`}
+                            >
+                                <Icon className="h-4 w-4" />
+                                {!isCollapsed && <span>{label}</span>}
+                            </span>
+                        );
+                    }
+
+                    return (
+                        <Link
+                            key={label}
+                            href={href}
+                            title={isCollapsed ? label : undefined}
+                            className={`flex items-center rounded-lg transition-colors ${
+                                active
+                                    ? "bg-muted font-medium text-foreground"
+                                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                            } ${isCollapsed ? "justify-center h-10 w-10 mx-auto" : "gap-2.5 px-3 py-2 text-sm"}`}
+                        >
+                            <Icon className="h-4 w-4" />
+                            {!isCollapsed && <span>{label}</span>}
+                        </Link>
+                    );
+                })}
             </nav>
 
             <a
